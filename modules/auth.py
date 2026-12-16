@@ -11,13 +11,12 @@ from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 import streamlit as st
-
 from modules import database
 
 PBKDF2_ITERATIONS = 310_000
 
 
-def _hash_password(password: str) -> str:
+def _hash_password(password):
     salt = secrets.token_bytes(16)
     digest = hashlib.pbkdf2_hmac(
         "sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS
@@ -25,12 +24,11 @@ def _hash_password(password: str) -> str:
     return f"pbkdf2_sha256${PBKDF2_ITERATIONS}${salt.hex()}${digest.hex()}"
 
 
-def _verify_password(password: str, stored: str) -> bool:
+def _verify_password(password, stored):
     try:
         algorithm, iterations, salt_hex, digest_hex = stored.split("$")
         if algorithm != "pbkdf2_sha256":
             return False
-
         candidate = hashlib.pbkdf2_hmac(
             "sha256",
             password.encode("utf-8"),
@@ -38,16 +36,15 @@ def _verify_password(password: str, stored: str) -> bool:
             int(iterations),
         )
         return hmac.compare_digest(candidate.hex(), digest_hex)
-
     except (ValueError, TypeError):
         return False
 
 
-def _valid_email(email: str) -> bool:
+def _valid_email(email):
     return bool(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+", email.strip()))
 
 
-def _send_reset_email(email: str, token: str) -> None:
+def _send_reset_email(email, token):
     host = os.getenv("SMTP_HOST", "").strip()
     port = int(os.getenv("SMTP_PORT", "587"))
     username = os.getenv("SMTP_USERNAME", "").strip()
@@ -68,7 +65,7 @@ def _send_reset_email(email: str, token: str) -> None:
     message.set_content(
         "We received a request to reset your ResumeIQ password.\n\n"
         f"Your one-time reset code is: {token}\n\n"
-        "Enter this code on the Forgot Password screen within 30 minutes."
+        "Enter this code within 30 minutes."
     )
 
     with smtplib.SMTP(host, port, timeout=20) as server:
@@ -77,24 +74,25 @@ def _send_reset_email(email: str, token: str) -> None:
         server.send_message(message)
 
 
+def _switch_page(page):
+    st.session_state["auth_page"] = page
+    st.rerun()
+
+
 def _show_login():
+    st.markdown("### Welcome Back")
     st.markdown("## Sign in to ResumeIQ")
     st.caption("Continue to your personal AI resume workspace.")
 
     with st.form("login_form"):
-        email = st.text_input(
-            "Email address", placeholder="you@example.com"
-        )
+        email = st.text_input("Email Address", placeholder="you@example.com")
         password = st.text_input(
             "Password", type="password", placeholder="Enter your password"
         )
-        submitted = st.form_submit_button(
-            "Login", use_container_width=True
-        )
+        submitted = st.form_submit_button("Login", use_container_width=True)
 
     if submitted:
         user = database.get_user_by_email(email)
-
         if user and _verify_password(password, user["password_hash"]):
             st.session_state["authenticated_user"] = {
                 "id": user["id"],
@@ -106,106 +104,83 @@ def _show_login():
         else:
             st.error("Email or password is incorrect.")
 
-    st.write("")
-    if st.button(
-        "Don't have an account? Create account",
-        use_container_width=True,
-        key="go_to_signup",
-    ):
-        st.session_state["auth_page"] = "Signup"
-        st.rerun()
+    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
+    if st.button("Don't have an account? Create account",
+                 key="login_to_signup", use_container_width=True):
+        _switch_page("Signup")
 
-    if st.button(
-        "Forgot password?",
-        use_container_width=True,
-        key="go_to_forgot",
-    ):
-        st.session_state["auth_page"] = "Forgot"
-        st.rerun()
+    if st.button("Forgot Password?",
+                 key="login_to_forgot", use_container_width=True):
+        _switch_page("Forgot")
 
 
 def _show_signup():
-    st.markdown("## Create your account")
-    st.caption("Create your personal ResumeIQ workspace.")
+    st.markdown("## Create Your Account")
 
     with st.form("signup_form"):
-        full_name = st.text_input("Full name", placeholder="Your name")
-        email = st.text_input(
-            "Email address", placeholder="you@example.com"
-        )
+        full_name = st.text_input("Full Name", placeholder="Jane Doe")
+        email = st.text_input("Email Address", placeholder="you@example.com")
         password = st.text_input(
-            "Create password",
-            type="password",
-            help="Use at least 8 characters.",
+            "Create Password", type="password",
+            placeholder="At least 8 characters"
         )
-        confirm = st.text_input("Confirm password", type="password")
-
+        confirm = st.text_input(
+            "Confirm Password", type="password",
+            placeholder="Re-enter password"
+        )
         submitted = st.form_submit_button(
-            "Create account", use_container_width=True
+            "Create Account", use_container_width=True
         )
 
     if submitted:
         if not full_name.strip() or not email.strip() or not password:
             st.error("Please complete all fields.")
-
         elif not _valid_email(email):
             st.error("Enter a valid email address.")
-
         elif len(password) < 8:
             st.error("Your password must contain at least 8 characters.")
-
         elif password != confirm:
             st.error("The passwords do not match.")
-
         elif database.get_user_by_email(email):
             st.error("This email already has an account. Please log in.")
-
         else:
             try:
                 database.create_user(
-                    email,
-                    full_name,
-                    _hash_password(password),
+                    email, full_name, _hash_password(password)
                 )
-                st.success("Account created successfully!")
-                st.session_state["auth_page"] = "Login"
-                st.rerun()
-
+                st.success("Account created successfully! Please log in.")
+                _switch_page("Login")
             except Exception:
                 st.error("We couldn't create your account. Please try again.")
 
-    st.write("")
-    if st.button(
-        "Already have an account? Login",
-        use_container_width=True,
-        key="go_to_login",
-    ):
-        st.session_state["auth_page"] = "Login"
-        st.rerun()
+    st.markdown(
+        "<div style='text-align:center; margin-top:14px; color:#59434A;'>"
+        "Already have an account?</div>",
+        unsafe_allow_html=True,
+    )
+
+    if st.button("Log in", key="signup_to_login", use_container_width=True):
+        _switch_page("Login")
 
 
 def _show_forgot_password():
-    st.markdown("## Reset your password")
-    st.caption("Receive a one-time code at your registered email address.")
+    st.markdown("## Forgot Password")
+    st.caption("Reset your ResumeIQ account password.")
 
     with st.form("request_reset_form"):
-        email = st.text_input(
-            "Account email", placeholder="you@example.com"
-        )
+        email = st.text_input("Account Email", placeholder="you@example.com")
         request = st.form_submit_button(
-            "Send reset code", use_container_width=True
+            "Send Reset Code", use_container_width=True
         )
 
     if request:
         user = database.get_user_by_email(email)
-
         if user:
             token = f"{secrets.randbelow(1_000_000):06d}"
             token_hash = hashlib.sha256(token.encode()).hexdigest()
             expires = (
                 datetime.now(timezone.utc) + timedelta(minutes=30)
             ).isoformat()
-
             try:
                 _send_reset_email(user["email"], token)
                 database.create_reset_record(
@@ -218,15 +193,12 @@ def _show_forgot_password():
         st.success("If that account exists, a reset code has been sent.")
 
     with st.form("complete_reset_form"):
-        email_again = st.text_input(
-            "Account email", key="reset_email_input"
-        )
-        code = st.text_input("6-digit reset code", max_chars=6)
-        new_password = st.text_input("New password", type="password")
-        confirm = st.text_input("Confirm new password", type="password")
-
+        email_again = st.text_input("Account Email", key="reset_email_input")
+        code = st.text_input("6-digit Reset Code", max_chars=6)
+        new_password = st.text_input("New Password", type="password")
+        confirm = st.text_input("Confirm New Password", type="password")
         reset = st.form_submit_button(
-            "Update password", use_container_width=True
+            "Update Password", use_container_width=True
         )
 
     if reset:
@@ -234,74 +206,154 @@ def _show_forgot_password():
 
         if not user or not re.fullmatch(r"\d{6}", code):
             st.error("The email or reset code is invalid or expired.")
-
         elif len(new_password) < 8:
             st.error("Your password must contain at least 8 characters.")
-
         elif new_password != confirm:
             st.error("The passwords do not match.")
-
         else:
             token_hash = hashlib.sha256(code.encode()).hexdigest()
             now = datetime.now(timezone.utc).isoformat()
-            reset_record = database.get_valid_reset(token_hash, now)
+            record = database.get_valid_reset(token_hash, now)
 
-            if not reset_record or reset_record["user_id"] != user["id"]:
+            if not record or record["user_id"] != user["id"]:
                 st.error("The reset code is invalid or expired.")
             else:
                 database.update_password(
-                    user["id"],
-                    _hash_password(new_password),
-                    reset_record["id"],
+                    user["id"], _hash_password(new_password), record["id"]
                 )
                 st.success("Password updated. Please log in.")
-                st.session_state["auth_page"] = "Login"
-                st.rerun()
+                _switch_page("Login")
 
-    if st.button(
-        "Back to Login",
-        use_container_width=True,
-        key="forgot_back_login",
-    ):
-        st.session_state["auth_page"] = "Login"
-        st.rerun()
+    if st.button("Back to Login", key="forgot_to_login",
+                 use_container_width=True):
+        _switch_page("Login")
 
 
-def require_login() -> bool:
-    """Show the correct authentication page or allow signed-in users."""
-
+def require_login():
     database.initialize_database()
 
     if st.session_state.get("authenticated_user"):
         return True
 
-    st.markdown(
-        """
-        <div class="auth-shell">
-            <div class="auth-brand">✦ ResumeIQ</div>
-            <div class="auth-tagline">
-                Your career. Analyzed. Your next move. Defined.
+    if "auth_page" not in st.session_state:
+        st.session_state["auth_page"] = "Login"
+
+    st.markdown("""
+    <style>
+    .stApp {
+        background: #F5EFE5;
+        color: #45232D;
+    }
+    [data-testid="stMain"] .block-container {
+        max-width: 1150px;
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+    }
+    .auth-left {
+        background: #702D3B;
+        color: #FFF8EE;
+        padding: 42px;
+        min-height: 540px;
+        border-radius: 3px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+    }
+    .auth-left h1, .auth-left h2, .auth-left p {
+        color: #FFF8EE !important;
+    }
+    .auth-left h2 {
+        font-size: 29px;
+        line-height: 1.25;
+    }
+    .auth-left .features {
+        line-height: 2.3;
+        font-size: 14px;
+    }
+    .auth-right {
+        background: #FFFEFC;
+        border: 1px solid #E9DFD2;
+        border-radius: 16px;
+        padding: 28px 25px;
+        min-height: 460px;
+        box-shadow: 0 12px 35px rgba(70,35,45,.08);
+    }
+    div.stButton > button, div.stFormSubmitButton > button {
+        border-radius: 8px;
+        min-height: 42px;
+    }
+    div.stFormSubmitButton > button {
+        background: #702D3B;
+        color: white;
+        border: 1px solid #702D3B;
+    }
+    div.stButton > button {
+        border-color: #702D3B;
+        color: #702D3B;
+    }
+    div.stButton > button:hover {
+        border-color: #702D3B;
+        color: #702D3B;
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+    left, right = st.columns([1.15, 1], gap="large")
+
+    with left:
+        st.markdown("""
+        <div class="auth-left">
+            <div>
+                <h3>✦ ResumeIQ</h3>
+            </div>
+            <div>
+                <h2>Your Career. Analyzed.<br>
+                Your Next Move.<br>Defined.</h2>
+                <div class="features">
+                    <div>● &nbsp; Instant resume analysis with a clear score</div>
+                    <div>● &nbsp; Spot skill gaps for the roles you want</div>
+                    <div>● &nbsp; Download a polished PDF report</div>
+                </div>
+            </div>
+            <div style="font-size:11px;">
+                Built to help you land the interview.
             </div>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
+        """, unsafe_allow_html=True)
 
-    page = st.session_state.get("auth_page", "Login")
+    with right:
+        st.markdown('<div class="auth-right">', unsafe_allow_html=True)
 
-    if page == "Signup":
-        _show_signup()
+        current = st.session_state["auth_page"]
+        tab1, tab2, tab3 = st.columns(3)
 
-    elif page == "Forgot":
-        _show_forgot_password()
+        with tab1:
+            if st.button("Login", key="tab_login", use_container_width=True):
+                st.session_state["auth_page"] = "Login"
+                st.rerun()
 
-    else:
-        _show_login()
+        with tab2:
+            if st.button("Create Account", key="tab_signup",
+                         use_container_width=True):
+                st.session_state["auth_page"] = "Signup"
+                st.rerun()
 
-    st.markdown(
-        "<p class='auth-footer'>A smarter way to prepare for your next opportunity.</p>",
-        unsafe_allow_html=True,
-    )
+        with tab3:
+            if st.button("Forgot Password", key="tab_forgot",
+                         use_container_width=True):
+                st.session_state["auth_page"] = "Forgot"
+                st.rerun()
+
+        st.divider()
+
+        if current == "Signup":
+            _show_signup()
+        elif current == "Forgot":
+            _show_forgot_password()
+        else:
+            _show_login()
+
+        st.markdown('</div>', unsafe_allow_html=True)
 
     return False
 
