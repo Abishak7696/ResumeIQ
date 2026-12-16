@@ -1,5 +1,5 @@
 
-"""ResumeIQ authentication: signup, login and password reset."""
+"""Signup, login, logout and password reset for ResumeIQ."""
 
 import hashlib
 import hmac
@@ -15,10 +15,6 @@ from modules import database
 
 PBKDF2_ITERATIONS = 310_000
 
-
-# --------------------------------------------------
-# PASSWORD AND EMAIL HELPERS
-# --------------------------------------------------
 
 def _hash_password(password):
     salt = secrets.token_bytes(16)
@@ -41,6 +37,7 @@ def _verify_password(password, stored):
             int(iterations),
         )
         return hmac.compare_digest(candidate.hex(), digest_hex)
+
     except (ValueError, TypeError):
         return False
 
@@ -79,10 +76,6 @@ def _send_reset_email(email, token):
         server.send_message(message)
 
 
-# --------------------------------------------------
-# NAVIGATION
-# --------------------------------------------------
-
 def _set_page(page):
     st.session_state["auth_page"] = page
     st.session_state["auth_navigation"] = {
@@ -93,13 +86,13 @@ def _set_page(page):
 
 
 def _sync_navigation():
-    selected = st.session_state.get("auth_navigation", "Login")
-    mapping = {
+    navigation = {
         "Login": "Login",
         "Create Account": "Signup",
         "Forgot Password": "Forgot",
     }
-    st.session_state["auth_page"] = mapping.get(selected, "Login")
+    selected = st.session_state.get("auth_navigation", "Login")
+    st.session_state["auth_page"] = navigation.get(selected, "Login")
 
 
 # --------------------------------------------------
@@ -185,19 +178,14 @@ def _show_signup():
     if submitted:
         if not full_name.strip() or not email.strip() or not password:
             st.error("Please complete all fields.")
-
         elif not _valid_email(email):
             st.error("Enter a valid email address.")
-
         elif len(password) < 8:
             st.error("Your password must contain at least 8 characters.")
-
         elif password != confirm:
             st.error("The passwords do not match.")
-
         elif database.get_user_by_email(email):
             st.error("This email already has an account. Please log in.")
-
         else:
             try:
                 database.create_user(
@@ -287,13 +275,10 @@ def _show_forgot_password():
 
         if not user or not re.fullmatch(r"\d{6}", code):
             st.error("The email or reset code is invalid or expired.")
-
         elif len(new_password) < 8:
-            st.error("Your password must contain at least 8 characters.")
-
+            st.error("The password must contain at least 8 characters.")
         elif new_password != confirm:
             st.error("The passwords do not match.")
-
         else:
             token_hash = hashlib.sha256(code.encode()).hexdigest()
             now = datetime.now(timezone.utc).isoformat()
@@ -313,7 +298,7 @@ def _show_forgot_password():
 
 
 # --------------------------------------------------
-# AUTHENTICATION PAGE
+# MAIN AUTHENTICATION SCREEN
 # --------------------------------------------------
 
 def require_login():
@@ -325,8 +310,6 @@ def require_login():
     if "auth_page" not in st.session_state:
         st.session_state["auth_page"] = "Login"
 
-    page = st.session_state["auth_page"]
-
     page_to_navigation = {
         "Login": "Login",
         "Signup": "Create Account",
@@ -335,141 +318,24 @@ def require_login():
 
     if "auth_navigation" not in st.session_state:
         st.session_state["auth_navigation"] = page_to_navigation.get(
-            page, "Login"
+            st.session_state["auth_page"], "Login"
         )
 
-    # Authentication page styling.
-    # These styles are deliberately scoped to this page.
+    # Only the top empty space is changed here.
     st.markdown(
         """
         <style>
-        .stApp {
-            background: #F6F0E7 !important;
-        }
-
-        [data-testid="stMain"] .block-container {
-            max-width: 1200px !important;
-            padding-top: 1.2rem !important;
-            padding-bottom: 1.2rem !important;
-        }
-
-        .auth-left-panel {
-            height: 540px;
-            box-sizing: border-box;
-            background: #702D3B;
-            color: #FFF8EE;
-            border-radius: 4px;
-            padding: 42px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .auth-left-panel .brand {
-            font-size: 19px;
-            font-weight: 700;
-            color: #FFF8EE;
-        }
-
-        .auth-left-panel .headline {
-            color: #FFF8EE;
-            font-size: 29px;
-            line-height: 1.25;
-            font-weight: 700;
-            margin-bottom: 22px;
-        }
-
-        .auth-left-panel .features {
-            color: #FFF8EE;
-            font-size: 14px;
-            line-height: 2.5;
-        }
-
-        .auth-left-panel .footer {
-            color: #FFF8EE;
-            font-size: 11px;
-        }
-
-        /* The right-hand authentication card */
-        div[data-testid="stVerticalBlockBorderWrapper"] {
-            background: #FFFEFC !important;
-            border: 1px solid #E9DFD2 !important;
-            border-radius: 16px !important;
-            box-shadow: 0 10px 30px rgba(70,35,45,.07);
-            min-height: 540px;
-            box-sizing: border-box;
-            padding: 22px 24px !important;
-        }
-
-        /* Navigation tabs */
-        div[data-testid="stRadio"] > label {
-            display: none;
-        }
-
-        div[data-testid="stRadio"] [role="radiogroup"] {
-            display: flex;
-            flex-direction: row;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        div[data-testid="stRadio"] [role="radiogroup"] label {
-            font-size: 12px !important;
-            color: #59434A !important;
-            padding: 5px 4px 10px !important;
-            border-radius: 0 !important;
-            border-bottom: 2px solid transparent;
-        }
-
-        div[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) {
-            color: #702D3B !important;
-            border-bottom: 2px solid #702D3B !important;
-            font-weight: 700 !important;
-        }
-
-        div[data-testid="stRadio"] [role="radiogroup"] label > div:first-child {
+        [data-testid="stHeader"] {
             display: none !important;
         }
 
-        /* Login and signup submit buttons */
-        div[data-testid="stFormSubmitButton"] button {
-            background: #702D3B !important;
-            color: #FFF8EE !important;
-            -webkit-text-fill-color: #FFF8EE !important;
-            border: none !important;
-            border-radius: 8px !important;
-            min-height: 42px;
-            font-weight: 600;
+        [data-testid="stMain"] {
+            padding-top: 0 !important;
         }
 
-        div[data-testid="stFormSubmitButton"] button p {
-            color: #FFF8EE !important;
-            -webkit-text-fill-color: #FFF8EE !important;
-        }
-
-        /* Small text-style account switch link */
-        .auth-switch-text {
-            text-align: center;
-            color: #59434A;
-            font-size: 13px;
-            margin-top: 14px;
-            margin-bottom: 0;
-        }
-
-        div[data-testid="stButton"] button {
-            background: transparent !important;
-            color: #702D3B !important;
-            -webkit-text-fill-color: #702D3B !important;
-            border: none !important;
-            text-decoration: underline;
-            padding: 2px 0 !important;
-            min-height: 28px;
-            font-weight: 600;
-        }
-
-        div[data-testid="stButton"] button p {
-            color: #702D3B !important;
-            -webkit-text-fill-color: #702D3B !important;
+        [data-testid="stMain"] .block-container {
+            padding-top: 0 !important;
+            margin-top: 0 !important;
         }
 
         </style>
@@ -479,33 +345,36 @@ def require_login():
 
     left, right = st.columns([1.15, 1], gap="large")
 
-    # LEFT: BRAND PANEL
     with left:
-        left_panel = (
-            "<div class='auth-left-panel'>"
-            "<div class='brand'>✦ ResumeIQ</div>"
-            "<div>"
-            "<div class='headline'>"
-            "Your Career. Analyzed.<br>"
-            "Your Next Move.<br>"
-            "Defined."
-            "</div>"
-            "<div class='features'>"
-            "<div>● &nbsp; Instant resume analysis with a clear score</div>"
-            "<div>● &nbsp; Spot skill gaps for the roles you want</div>"
-            "<div>● &nbsp; Download a polished PDF report</div>"
-            "</div>"
-            "</div>"
-            "<div class='footer'>Built to help you land the interview.</div>"
-            "</div>"
+        st.markdown(
+            """
+            <div class="auth-left-panel">
+                <div class="brand">✦ ResumeIQ</div>
+
+                <div>
+                    <div class="headline">
+                        Your Career. Analyzed.<br>
+                        Your Next Move.<br>
+                        Defined.
+                    </div>
+
+                    <div class="features">
+                        <div>● &nbsp; Instant resume analysis with a clear score</div>
+                        <div>● &nbsp; Spot skill gaps for the roles you want</div>
+                        <div>● &nbsp; Download a polished PDF report</div>
+                    </div>
+                </div>
+
+                <div class="footer">
+                    Built to help you land the interview.
+                </div>
+            </div>
+            """,
+            unsafe_allow_html=True,
         )
 
-        st.markdown(left_panel, unsafe_allow_html=True)
-
-    # RIGHT: WHITE AUTHENTICATION CARD
     with right:
         with st.container(border=True):
-
             st.radio(
                 "Authentication",
                 ["Login", "Create Account", "Forgot Password"],
@@ -521,10 +390,8 @@ def require_login():
 
             if current_page == "Signup":
                 _show_signup()
-
             elif current_page == "Forgot":
                 _show_forgot_password()
-
             else:
                 _show_login()
 
@@ -540,6 +407,8 @@ def logout():
     st.session_state.pop("analysis_result", None)
     st.session_state.pop("resume_name", None)
     st.session_state.pop("job_description", None)
+
     st.session_state["auth_page"] = "Login"
     st.session_state["auth_navigation"] = "Login"
+
     st.rerun()
