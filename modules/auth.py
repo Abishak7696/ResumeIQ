@@ -29,6 +29,7 @@ def _verify_password(password, stored):
         algorithm, iterations, salt_hex, digest_hex = stored.split("$")
         if algorithm != "pbkdf2_sha256":
             return False
+
         candidate = hashlib.pbkdf2_hmac(
             "sha256",
             password.encode("utf-8"),
@@ -36,6 +37,7 @@ def _verify_password(password, stored):
             int(iterations),
         )
         return hmac.compare_digest(candidate.hex(), digest_hex)
+
     except (ValueError, TypeError):
         return False
 
@@ -74,25 +76,33 @@ def _send_reset_email(email, token):
         server.send_message(message)
 
 
-def _switch_page(page):
+def _go_to(page):
     st.session_state["auth_page"] = page
     st.rerun()
 
 
 def _show_login():
-    st.markdown("### Welcome Back")
-    st.markdown("## Sign in to ResumeIQ")
+    st.markdown(
+        "<h2 style='font-size:25px; margin-bottom:5px;'>Welcome Back</h2>",
+        unsafe_allow_html=True,
+    )
+    st.markdown("### Sign in to ResumeIQ")
     st.caption("Continue to your personal AI resume workspace.")
 
     with st.form("login_form"):
-        email = st.text_input("Email Address", placeholder="you@example.com")
+        email = st.text_input(
+            "Email Address", placeholder="you@example.com"
+        )
         password = st.text_input(
             "Password", type="password", placeholder="Enter your password"
         )
-        submitted = st.form_submit_button("Login", use_container_width=True)
+        submitted = st.form_submit_button(
+            "Login", use_container_width=True
+        )
 
     if submitted:
         user = database.get_user_by_email(email)
+
         if user and _verify_password(password, user["password_hash"]):
             st.session_state["authenticated_user"] = {
                 "id": user["id"],
@@ -104,30 +114,42 @@ def _show_login():
         else:
             st.error("Email or password is incorrect.")
 
-    st.markdown("<div style='height:12px'></div>", unsafe_allow_html=True)
-    if st.button("Don't have an account? Create account",
-                 key="login_to_signup", use_container_width=True):
-        _switch_page("Signup")
+    st.write("")
 
-    if st.button("Forgot Password?",
-                 key="login_to_forgot", use_container_width=True):
-        _switch_page("Forgot")
+    if st.button(
+        "Don't have an account? Create account",
+        key="login_to_signup",
+        use_container_width=True,
+    ):
+        _go_to("Signup")
+
+    if st.button(
+        "Forgot Password?",
+        key="login_to_forgot",
+        use_container_width=True,
+    ):
+        _go_to("Forgot")
 
 
 def _show_signup():
-    st.markdown("## Create Your Account")
+    st.markdown("### Create Your Account")
 
     with st.form("signup_form"):
         full_name = st.text_input("Full Name", placeholder="Jane Doe")
-        email = st.text_input("Email Address", placeholder="you@example.com")
+        email = st.text_input(
+            "Email Address", placeholder="you@example.com"
+        )
         password = st.text_input(
-            "Create Password", type="password",
-            placeholder="At least 8 characters"
+            "Create Password",
+            type="password",
+            placeholder="At least 8 characters",
         )
         confirm = st.text_input(
-            "Confirm Password", type="password",
-            placeholder="Re-enter password"
+            "Confirm Password",
+            type="password",
+            placeholder="Re-enter password",
         )
+
         submitted = st.form_submit_button(
             "Create Account", use_container_width=True
         )
@@ -135,52 +157,68 @@ def _show_signup():
     if submitted:
         if not full_name.strip() or not email.strip() or not password:
             st.error("Please complete all fields.")
+
         elif not _valid_email(email):
             st.error("Enter a valid email address.")
+
         elif len(password) < 8:
             st.error("Your password must contain at least 8 characters.")
+
         elif password != confirm:
             st.error("The passwords do not match.")
+
         elif database.get_user_by_email(email):
             st.error("This email already has an account. Please log in.")
+
         else:
             try:
                 database.create_user(
-                    email, full_name, _hash_password(password)
+                    email,
+                    full_name,
+                    _hash_password(password),
                 )
-                st.success("Account created successfully! Please log in.")
-                _switch_page("Login")
+                st.success("Account created successfully!")
+                _go_to("Login")
+
             except Exception:
                 st.error("We couldn't create your account. Please try again.")
 
     st.markdown(
-        "<div style='text-align:center; margin-top:14px; color:#59434A;'>"
-        "Already have an account?</div>",
+        "<p style='text-align:center; font-size:13px; margin-top:12px;'>"
+        "Already have an account? <b>Log in</b></p>",
         unsafe_allow_html=True,
     )
 
-    if st.button("Log in", key="signup_to_login", use_container_width=True):
-        _switch_page("Login")
+    if st.button(
+        "Log in",
+        key="signup_to_login",
+        use_container_width=True,
+    ):
+        _go_to("Login")
 
 
 def _show_forgot_password():
-    st.markdown("## Forgot Password")
-    st.caption("Reset your ResumeIQ account password.")
+    st.markdown("### Forgot Password")
+    st.caption("Receive a one-time code at your registered email address.")
 
     with st.form("request_reset_form"):
-        email = st.text_input("Account Email", placeholder="you@example.com")
+        email = st.text_input(
+            "Account Email", placeholder="you@example.com"
+        )
         request = st.form_submit_button(
             "Send Reset Code", use_container_width=True
         )
 
     if request:
         user = database.get_user_by_email(email)
+
         if user:
             token = f"{secrets.randbelow(1_000_000):06d}"
             token_hash = hashlib.sha256(token.encode()).hexdigest()
             expires = (
                 datetime.now(timezone.utc) + timedelta(minutes=30)
             ).isoformat()
+
             try:
                 _send_reset_email(user["email"], token)
                 database.create_reset_record(
@@ -193,10 +231,13 @@ def _show_forgot_password():
         st.success("If that account exists, a reset code has been sent.")
 
     with st.form("complete_reset_form"):
-        email_again = st.text_input("Account Email", key="reset_email_input")
+        email_again = st.text_input(
+            "Account Email", key="reset_email_input"
+        )
         code = st.text_input("6-digit Reset Code", max_chars=6)
         new_password = st.text_input("New Password", type="password")
         confirm = st.text_input("Confirm New Password", type="password")
+
         reset = st.form_submit_button(
             "Update Password", use_container_width=True
         )
@@ -206,10 +247,13 @@ def _show_forgot_password():
 
         if not user or not re.fullmatch(r"\d{6}", code):
             st.error("The email or reset code is invalid or expired.")
+
         elif len(new_password) < 8:
-            st.error("Your password must contain at least 8 characters.")
+            st.error("The password must contain at least 8 characters.")
+
         elif new_password != confirm:
             st.error("The passwords do not match.")
+
         else:
             token_hash = hashlib.sha256(code.encode()).hexdigest()
             now = datetime.now(timezone.utc).isoformat()
@@ -219,17 +263,24 @@ def _show_forgot_password():
                 st.error("The reset code is invalid or expired.")
             else:
                 database.update_password(
-                    user["id"], _hash_password(new_password), record["id"]
+                    user["id"],
+                    _hash_password(new_password),
+                    record["id"],
                 )
                 st.success("Password updated. Please log in.")
-                _switch_page("Login")
+                _go_to("Login")
 
-    if st.button("Back to Login", key="forgot_to_login",
-                 use_container_width=True):
-        _switch_page("Login")
+    if st.button(
+        "Back to Login",
+        key="forgot_to_login",
+        use_container_width=True,
+    ):
+        _go_to("Login")
 
 
 def require_login():
+    """Display the ResumeIQ authentication page."""
+
     database.initialize_database()
 
     if st.session_state.get("authenticated_user"):
@@ -238,122 +289,154 @@ def require_login():
     if "auth_page" not in st.session_state:
         st.session_state["auth_page"] = "Login"
 
-    st.markdown("""
-    <style>
-    .stApp {
-        background: #F5EFE5;
-        color: #45232D;
-    }
-    [data-testid="stMain"] .block-container {
-        max-width: 1150px;
-        padding-top: 2rem;
-        padding-bottom: 2rem;
-    }
-    .auth-left {
-        background: #702D3B;
-        color: #FFF8EE;
-        padding: 42px;
-        min-height: 540px;
-        border-radius: 3px;
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-    }
-    .auth-left h1, .auth-left h2, .auth-left p {
-        color: #FFF8EE !important;
-    }
-    .auth-left h2 {
-        font-size: 29px;
-        line-height: 1.25;
-    }
-    .auth-left .features {
-        line-height: 2.3;
-        font-size: 14px;
-    }
-    .auth-right {
-        background: #FFFEFC;
-        border: 1px solid #E9DFD2;
-        border-radius: 16px;
-        padding: 28px 25px;
-        min-height: 460px;
-        box-shadow: 0 12px 35px rgba(70,35,45,.08);
-    }
-    div.stButton > button, div.stFormSubmitButton > button {
-        border-radius: 8px;
-        min-height: 42px;
-    }
-    div.stFormSubmitButton > button {
-        background: #702D3B;
-        color: white;
-        border: 1px solid #702D3B;
-    }
-    div.stButton > button {
-        border-color: #702D3B;
-        color: #702D3B;
-    }
-    div.stButton > button:hover {
-        border-color: #702D3B;
-        color: #702D3B;
-    }
-    </style>
-    """, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <style>
+        .stApp {
+            background: #F5EFE5;
+        }
+
+        [data-testid="stMain"] .block-container {
+            max-width: 1150px;
+            padding-top: 2rem;
+            padding-bottom: 2rem;
+        }
+
+        .auth-left-panel {
+            box-sizing: border-box;
+            min-height: 540px;
+            height: 100%;
+            background: #702D3B;
+            color: #FFF8EE;
+            border-radius: 3px;
+            padding: 42px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .auth-left-panel h3,
+        .auth-left-panel h2,
+        .auth-left-panel p {
+            color: #FFF8EE !important;
+        }
+
+        .auth-left-panel h2 {
+            font-size: 29px;
+            line-height: 1.25;
+            margin-bottom: 22px;
+        }
+
+        .auth-left-panel .auth-features {
+            font-size: 14px;
+            line-height: 2.5;
+        }
+
+        /* Style the actual Streamlit bordered container */
+        div[data-testid="stVerticalBlockBorderWrapper"] {
+            background: #FFFEFC;
+            border: 1px solid #E9DFD2;
+            border-radius: 16px;
+            box-shadow: 0 12px 35px rgba(70, 35, 45, 0.08);
+        }
+
+        div[data-testid="stForm"] {
+            border: none;
+        }
+
+        div.stFormSubmitButton > button {
+            background: #702D3B;
+            color: white;
+            border: 1px solid #702D3B;
+            border-radius: 8px;
+            min-height: 42px;
+        }
+
+        div.stButton > button {
+            border-radius: 8px;
+            min-height: 40px;
+        }
+
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
     left, right = st.columns([1.15, 1], gap="large")
 
     with left:
-        st.markdown("""
-        <div class="auth-left">
-            <div>
-                <h3>✦ ResumeIQ</h3>
-            </div>
-            <div>
-                <h2>Your Career. Analyzed.<br>
-                Your Next Move.<br>Defined.</h2>
-                <div class="features">
-                    <div>● &nbsp; Instant resume analysis with a clear score</div>
-                    <div>● &nbsp; Spot skill gaps for the roles you want</div>
-                    <div>● &nbsp; Download a polished PDF report</div>
+        st.markdown(
+            """
+            <div class="auth-left-panel">
+                <div>
+                    <h3>ResumeIQ</h3>
+                </div>
+
+                <div>
+                    <h2>
+                        Your Career. Analyzed.<br>
+                        Your Next Move.<br>
+                        Defined.
+                    </h2>
+
+                    <div class="auth-features">
+                        <div>● &nbsp; Instant resume analysis with a clear score</div>
+                        <div>● &nbsp; Spot skill gaps for the roles you want</div>
+                        <div>● &nbsp; Download a polished PDF report</div>
+                    </div>
+                </div>
+
+                <div style="font-size:11px;">
+                    Built to help you land the interview.
                 </div>
             </div>
-            <div style="font-size:11px;">
-                Built to help you land the interview.
-            </div>
-        </div>
-        """, unsafe_allow_html=True)
+            """,
+            unsafe_allow_html=True,
+        )
 
     with right:
-        st.markdown('<div class="auth-right">', unsafe_allow_html=True)
+        # This is a real Streamlit container.
+        # All form widgets below remain INSIDE the white card.
+        with st.container(border=True):
 
-        current = st.session_state["auth_page"]
-        tab1, tab2, tab3 = st.columns(3)
+            current_page = st.session_state["auth_page"]
 
-        with tab1:
-            if st.button("Login", key="tab_login", use_container_width=True):
-                st.session_state["auth_page"] = "Login"
-                st.rerun()
+            tab_columns = st.columns([0.8, 1.2, 1.3])
 
-        with tab2:
-            if st.button("Create Account", key="tab_signup",
-                         use_container_width=True):
-                st.session_state["auth_page"] = "Signup"
-                st.rerun()
+            with tab_columns[0]:
+                if st.button(
+                    "Login",
+                    key="auth_tab_login",
+                    use_container_width=True,
+                ):
+                    _go_to("Login")
 
-        with tab3:
-            if st.button("Forgot Password", key="tab_forgot",
-                         use_container_width=True):
-                st.session_state["auth_page"] = "Forgot"
-                st.rerun()
+            with tab_columns[1]:
+                if st.button(
+                    "Create Account",
+                    key="auth_tab_signup",
+                    use_container_width=True,
+                ):
+                    _go_to("Signup")
 
-        st.divider()
+            with tab_columns[2]:
+                if st.button(
+                    "Forgot Password",
+                    key="auth_tab_forgot",
+                    use_container_width=True,
+                ):
+                    _go_to("Forgot")
 
-        if current == "Signup":
-            _show_signup()
-        elif current == "Forgot":
-            _show_forgot_password()
-        else:
-            _show_login()
+            st.markdown("---")
 
-        st.markdown('</div>', unsafe_allow_html=True)
+            if current_page == "Signup":
+                _show_signup()
+
+            elif current_page == "Forgot":
+                _show_forgot_password()
+
+            else:
+                _show_login()
 
     return False
 
