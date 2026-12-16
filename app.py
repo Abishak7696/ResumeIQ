@@ -179,7 +179,7 @@ button[kind="primary"] * {
     -webkit-text-fill-color: #F6F0E7 !important;
 }
 
-/* ANALYZE AND CLEAR BUTTONS */
+/* ANALYZE AND OTHER BUTTONS */
 
 .stButton button {
     background: #702D3B !important;
@@ -224,24 +224,21 @@ button[kind="primary"] * {
     background: #EADFD1;
 }
 
-/* SIDEBAR SPACING FIX */
-
 [data-testid="stSidebar"] [data-testid="stSidebarContent"] {
-    padding-top: 1rem !important;
-    padding-bottom: 40px !important;
+    padding-bottom: 28px !important;
 }
 
 [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-    gap: 0.4rem !important;
+    gap: 0.45rem !important;
 }
 
 [data-testid="stSidebar"] .stMarkdown p {
     line-height: 1.3 !important;
-    margin-bottom: 0.2rem !important;
+    margin-bottom: 0.25rem !important;
 }
 
 [data-testid="stSidebar"] hr {
-    margin: 0.6rem 0 !important;
+    margin: 0.55rem 0 !important;
 }
 
 [data-testid="stSidebar"] h2,
@@ -255,22 +252,14 @@ button[kind="primary"] * {
     line-height: 1.25 !important;
 }
 
-/* ALL FIVE SIDEBAR STEPS */
-
 .sidebar-steps {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 13px;
     color: #59434A;
     font-size: 15px;
-    line-height: 1.4;
-    padding: 5px 0 12px;
-}
-
-.sidebar-steps div {
-    display: block;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    line-height: 1.35;
+    padding: 3px 0 5px;
 }
 
 /* METRIC CARDS */
@@ -315,22 +304,6 @@ button[kind="primary"] * {
     color: #927B75;
     font-size: 13px;
     padding: 25px 0 10px;
-}
-
-/* MOBILE SIDEBAR */
-
-@media screen and (max-width: 768px) {
-    .hero {
-        padding: 28px 22px;
-    }
-
-    .hero h1 {
-        font-size: 30px;
-    }
-
-    .sidebar-steps {
-        gap: 10px;
-    }
 }
 
 </style>
@@ -387,14 +360,24 @@ with st.sidebar:
 
     current_user = st.session_state.get("authenticated_user", {})
 
-    st.write(
-        f"Welcome, {current_user.get('full_name', 'User')}!"
-    )
+    st.write(f"Welcome, {current_user.get('full_name', 'User')}!")
 
     st.caption(current_user.get("email", ""))
 
+    # Space between email and logout button
+    st.markdown(
+        "<div style='height: 16px;'></div>",
+        unsafe_allow_html=True
+    )
+
     if st.button("Log out", use_container_width=True):
         logout()
+
+    # Space between logout and ResumeIQ title
+    st.markdown(
+        "<div style='height: 16px;'></div>",
+        unsafe_allow_html=True
+    )
 
     st.divider()
 
@@ -411,7 +394,7 @@ with st.sidebar:
         <div class="sidebar-steps">
             <div>📄 &nbsp;Upload your resume</div>
             <div>💼 &nbsp;Add your target job description</div>
-            <div>🤖 &nbsp;Let Claude AI analyze your profile</div>
+            <div>🤖 &nbsp;Let Groq AI analyze your profile</div>
             <div>📊 &nbsp;Explore your personalized results</div>
             <div>📥 &nbsp;Download your PDF report</div>
         </div>
@@ -422,6 +405,7 @@ with st.sidebar:
     st.divider()
 
     with st.expander("About the analysis"):
+
         st.caption(
             "The match score is an AI-generated estimate. "
             "It is not an actual ATS score or a guarantee of hiring success."
@@ -534,7 +518,7 @@ if analyze_clicked:
             else:
 
                 with st.spinner(
-                    "🤖 Claude AI is analyzing your career profile..."
+                    "🤖 Groq AI is analyzing your career profile..."
                 ):
 
                     result = analyze_resume(
@@ -543,9 +527,7 @@ if analyze_clicked:
                     )
 
                 st.session_state["analysis_result"] = result
-
                 st.session_state["resume_name"] = resume_file.name
-
                 st.session_state["job_description"] = job_description
 
                 st.success("Your resume analysis is complete!")
@@ -555,8 +537,8 @@ if analyze_clicked:
             st.error(f"Analysis failed: {exc}")
 
             st.info(
-                "Check your ANTHROPIC_API_KEY in the .env file "
-                "and confirm that your API account has access."
+                "Check your GROQ_API_KEY in Streamlit Cloud Secrets "
+                "or in your local .env file."
             )
 
 
@@ -760,9 +742,7 @@ if result:
     ):
 
         st.session_state.pop("analysis_result", None)
-
         st.session_state.pop("resume_name", None)
-
         st.session_state.pop("job_description", None)
 
         st.rerun()
