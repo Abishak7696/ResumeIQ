@@ -1,85 +1,108 @@
-# AI Resume Analyzer (Claude AI)
+# ResumeIQ – AI Resume Analyzer (Groq AI)
 
-A beginner-friendly Streamlit application that compares a PDF resume with a job description using the Anthropic Claude API. It provides an estimated fit score, skill comparison, improvement ideas, ATS keyword suggestions and interview practice questions.
+ResumeIQ is an AI-powered resume analyzer built using Python and Streamlit. It compares a PDF resume with a job description using the Groq API and provides useful feedback to help users improve their resumes.
 
-> **Important:** The score is an AI-generated estimate, not a real ATS score, hiring probability, or guarantee of selection. Review every suggestion and only add skills/keywords that are genuinely true.
+> **Important:** The fit score is an AI-generated estimate. It is not an official ATS score or a guarantee of selection. Always review suggestions and include only skills and experience that are genuinely yours.
 
-## Features
-- Upload and extract text from a PDF resume
-- Paste a job description
-- Analyze resume/JD alignment with Claude
-- Validate Claude's JSON response with Pydantic
-- Display matching skills, gaps, experience/education notes and improvement suggestions
-- Generate five role-specific interview questions
-- Download a PDF report
+## FEATURES
 
-## Requirements
+- User registration and login system
+- SQLite database for user account storage
+- Upload and extract text from PDF resumes
+- Paste a job description for comparison
+- AI-powered resume analysis using Groq API
+- Resume fit score estimation
+- Matching skills and missing skills identification
+- Resume improvement suggestions
+- ATS keyword recommendations
+- Role-specific interview practice questions
+- Downloadable PDF analysis report
+- Custom beige and maroon user interface
+
+## TECHNOLOGIES USED
+
+- Python
+- Streamlit
+- Groq API
+- SQLite
+- Pydantic
+- PyPDF
+- ReportLab
+- Python-dotenv
+
+## REQUIREMENTS
+
 - Python 3.10+
-- An Anthropic API key with API access and billing configured
+- A Groq API key
 
-## Run locally (Windows)
+## RUN LOCALLY (WINDOWS)
 
-1. Extract the ZIP and open the project folder in VS Code.
-2. Open a terminal in that folder.
+1. Open the project folder in VS Code.
+2. Open the terminal inside the project folder.
 3. Create and activate a virtual environment:
 
-```bash
-py -m venv .venv
-.venv\\Scripts\\activate
-```
+   ```powershell
+   py -m venv .venv
+   .venv\Scripts\activate
+   ```
 
 4. Install dependencies:
 
-```bash
-pip install -r requirements.txt
-```
+   ```powershell
+   pip install -r requirements.txt
+   ```
 
-5. Copy `.env.example` and rename the copy to `.env`. Put your API key after `ANTHROPIC_API_KEY=`. Never share or upload this file.
+5. Create a `.env` file in the main project folder and add your Groq API key:
 
-6. Start the app:
+   ```env
+   GROQ_API_KEY=your_groq_api_key_here
+   ```
 
-```bash
-streamlit run app.py
-```
+6. Start the application:
 
-The app opens in your browser, usually at `http://localhost:8501`.
+   ```powershell
+   streamlit run app.py
+   ```
 
-## Run tests
+The application will usually open at `http://localhost:8501`.
 
-```bash
-pytest
-```
+**Important:** Never upload your `.env` file or API key to GitHub.
 
-## Project structure
+## PROJECT STRUCTURE
 
 ```text
-ai_resume_analyzer/
+ResumeIQ/
 ├── app.py
 ├── requirements.txt
-├── .env.example
 ├── .gitignore
 ├── README.md
-├── modules/
-│   ├── __init__.py
-│   ├── analysis_schema.py
-│   ├── claude_service.py
-│   ├── prompt_templates.py
-│   ├── report_generator.py
-│   └── resume_parser.py
-└── tests/
-    └── test_analysis.py
+└── modules/
+    ├── __init__.py
+    ├── analysis_schema.py
+    ├── auth.py
+    ├── claude_service.py
+    ├── database.py
+    ├── prompt_templates.py
+    ├── report_generator.py
+    └── resume_parser.py
 ```
 
-## Skills demonstrated
-- Python modules, functions and exception handling
-- Third-party API integration using the Anthropic SDK
-- Prompt engineering with role, constraints and structured output
+## SKILLS DEMONSTRATED
+
+- Python programming and modular development
+- AI API integration using Groq
+- Prompt engineering
 - JSON parsing and Pydantic validation
 - PDF text extraction and report generation
-- Streamlit UI and basic testing
+- SQLite database management
+- User authentication
+- Streamlit application development
+- Exception handling and testing
 
-## Current limitations
-- Text-based PDFs only; scanned/image-only PDFs need OCR.
-- No user accounts or persistent analysis history.
-- Resume content is sent to Anthropic for analysis. Do not upload sensitive documents unless you are comfortable with that processing.
-- Check the current Anthropic model names and availability in your account if the default model is unavailable.
+## CURRENT LIMITATIONS
+
+- Text-based PDFs are supported; scanned PDFs may require OCR.
+- The analysis depends on the quality of the uploaded resume and job description.
+- SQLite storage on cloud hosting may not provide permanent data persistence.
+- Resume content is sent to the Groq API for analysis. Avoid uploading sensitive documents unless you are comfortable with that processing.
+- Password reset by email requires the appropriate email/SMTP configuration.
