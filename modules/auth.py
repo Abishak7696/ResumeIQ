@@ -14,7 +14,7 @@ from email.message import EmailMessage
 
 import streamlit as st
 
-from modules import database
+from . import database
 
 
 PBKDF2_ITERATIONS = 310_000
